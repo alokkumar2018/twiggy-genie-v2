@@ -37,9 +37,9 @@ export function resolveLlmConfig(requestedProvider?: string): LlmConfig {
         provider: 'groq',
         apiKey: process.env.GROQ_API_KEY,
         baseUrl: 'https://api.groq.com/openai/v1',
-        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
-        costPer1kInputUsd: 0.00059,
-        costPer1kOutputUsd: 0.00079,
+        model: process.env.GROQ_MODEL || 'qwen/qwen3.8-27b',
+        costPer1kInputUsd: 0.0002,
+        costPer1kOutputUsd: 0.0006,
       };
     }
     if (p === 'openrouter' && process.env.OPENROUTER_API_KEY) {

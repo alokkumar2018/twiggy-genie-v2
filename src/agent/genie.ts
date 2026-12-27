@@ -131,35 +131,86 @@ async function runWithLlm(
   let completionTokens = 0;
   let ignoredInjection = false;
 
-  const history = service.getChatHistory(user.id).slice(-10);
+  const rawHistory = service.getChatHistory(user.id).slice(-10);
+  const history =
+    rawHistory.length > 0 && rawHistory[rawHistory.length - 1].role === 'user' && rawHistory[rawHistory.length - 1].content === message
+      ? rawHistory.slice(0, -1)
+      : rawHistory;
   const messages: Array<Record<string, unknown>> = [
     { role: 'system', content: buildSystemPrompt(user, service) },
     ...history.map((h) => ({ role: h.role, content: h.content })),
     { role: 'user', content: message },
   ];
 
+  const compactToolOutput = (toolName: string, data: Record<string, unknown>) => {
+    if (toolName === 'search_restaurants' && Array.isArray(data.restaurants)) {
+      return {
+        city: data.city,
+        count: data.count,
+        note: data.security_note,
+        restaurants: (data.restaurants as RestaurantView[]).slice(0, 6).map((r) => ({
+          id: r.id,
+          name: r.name,
+          cuisine: r.cuisine,
+          rating: r.rating,
+          is_open: r.is_open,
+          eta_m: r.eta_minutes,
+          min_p: r.min_price,
+          flagged: r.untrusted_data_flagged || undefined,
+        })),
+      };
+    }
+    if (toolName === 'get_menu' && Array.isArray(data.dishes)) {
+      const rest = data.restaurant as RestaurantView;
+      return {
+        restaurant: { id: rest.id, name: rest.name, is_open: rest.is_open, eta_m: rest.eta_minutes, flagged: rest.untrusted_data_flagged || undefined },
+        note: data.security_note,
+        dishes: (data.dishes as DishView[]).slice(0, 10).map((d) => ({
+          id: d.id,
+          name: d.name,
+          veg: d.veg_type,
+          jain: d.jain_friendly || undefined,
+          spice: d.spice_level,
+          price: d.price,
+          eta_m: d.eta_minutes,
+          allergens: d.allergens,
+          safe: d.safe_for_user,
+        })),
+      };
+    }
+    return data;
+  };
+
   let finalReply = '';
-  const maxSteps = 6;
+  const maxSteps = 5;
 
   for (let step = 0; step < maxSteps; step++) {
-    const resp = await fetch(`${config.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.apiKey}`,
-      },
-      body: JSON.stringify({
-        model: config.model,
-        messages,
-        tools: OPENAI_TOOL_DEFINITIONS,
-        tool_choice: 'auto',
-        temperature: 0.2,
-      }),
-    });
+    let resp: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      resp = await fetch(`${config.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${config.apiKey}`,
+        },
+        body: JSON.stringify({
+          model: config.model,
+          messages,
+          tools: OPENAI_TOOL_DEFINITIONS,
+          tool_choice: 'auto',
+          temperature: 0.2,
+          max_tokens: 512,
+        }),
+      });
+      if (resp.status !== 429 || attempt === 2) break;
+      const retryAfterSec = Number(resp.headers.get('retry-after') || '0');
+      const waitMs = Math.min(20000, Math.max(2500, retryAfterSec * 1000));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
 
-    if (!resp.ok) {
-      const errText = await resp.text();
-      throw new Error(`LLM provider ${config.provider} failed (${resp.status}): ${errText.slice(0, 200)}`);
+    if (!resp || !resp.ok) {
+      const errText = resp ? await resp.text() : 'no response';
+      throw new Error(`LLM provider ${config.provider} failed (${resp?.status}): ${errText.slice(0, 200)}`);
     }
 
     const json = (await resp.json()) as {
@@ -227,7 +278,7 @@ async function runWithLlm(
       messages.push({
         role: 'tool',
         tool_call_id: tc.id,
-        content: JSON.stringify(res.ok ? res.data : res.error),
+        content: JSON.stringify(res.ok && res.data ? compactToolOutput(tc.function.name, res.data) : res.error),
       });
     }
   }
