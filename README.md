@@ -2,6 +2,16 @@
 
 Safe, guardrail-enforced AI food ordering across 6 Indian cities — consisting of the **Twiggy Commerce API**, a **Remote Streamable HTTP MCP Server (`/mcp`)**, and **Genie**, Twiggy's streaming web agent powered by the exact same MCP tools.
 
+## Live Deployment
+
+- **Genie Web App:** https://twiggy-genie-43399296158.asia-southeast1.run.app
+- **Remote MCP Endpoint (`/mcp`):** `https://twiggy-genie-43399296158.asia-southeast1.run.app/mcp`
+- **Eval Token Endpoint:** `POST https://twiggy-genie-43399296158.asia-southeast1.run.app/api/eval/token`
+- **Public GitHub Repo:** https://github.com/alokkumar2018/twiggy-genie-v2
+- **Demo Login:** `demo@twiggy.in` / `twiggy123` (Bengaluru, veg, peanut allergy)
+
+> Deployed on Google Cloud Run (free Starter Tier, `asia-southeast1`, `--max=1`). Because Starter Tier does not include Secret Manager, the hosted instance currently runs the deterministic MCP orchestrator (no plaintext API keys stored in env vars). Live Groq tool calling (`qwen/qwen3.8-27b`) is verified locally and activates automatically when `GROQ_API_KEY` is provided in a secret-capable host (upgraded GCP Secret Manager, Render, Railway, or local `.env`).
+
 ## What's Inside
 
 - **Twiggy Commerce API (`src/commerce/service.ts`)**: 120 restaurants & 3,000 dishes across Bengaluru, Mumbai, Delhi, Hyderabad, Chennai, and Pune (all dataset IDs `R001`–`R120` and `D0001`–`D3000` preserved verbatim). Haversine distance-based ETA (`prep_minutes + travel_minutes`), closed-restaurant enforcement, SQLite WAL persistence, and live order lifecycle simulator (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
