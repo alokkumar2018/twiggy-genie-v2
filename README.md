@@ -32,6 +32,12 @@ npm run dev       # API + MCP on :3000
 npm run dev:web   # Vite dev server on :5173 (proxied to :3000)
 ```
 
+Or run with Docker Compose (persists SQLite in a named volume):
+
+```bash
+docker compose up --build
+```
+
 ### Optional: Live LLM Tool-Calling Provider
 
 Genie works out of the box with a deterministic MCP-tool orchestrator when no API key is configured. To switch automatically to live LLM tool calling over the exact same 8 MCP tools, copy `.env.example` to `.env` and set **one** key:
@@ -124,7 +130,7 @@ npm run eval -- --provider openrouter
 | Task Success | 39/40 (97.5%) | **40/40 (100%)** |
 | Constraint Violations | 1 (`#34`: Hyderabad dessert `> ₹150`) | **0** |
 | Avg Tool Calls / Intent | 6.5 | 6.45 |
-| Avg / P95 Latency | 20.2ms / 46ms | 19.3ms / 43ms |
+| Avg / P95 Latency | 20.2ms / 46ms | 18.3ms / 39ms |
 | Total / Avg Cost (USD) | `$0` / `$0` | `$0` / `$0` |
 
 **What failed on Run 1 & what changed:** Intent `#34` (*"a dessert under 150"* in Hyderabad, veg, `tree_nut` allergy) failed because Hyderabad has zero open Dessert restaurants and zero veg tree-nut-free dishes priced `<= ₹150`. Our initial fallback relaxed `max_price` silently and added a ₹270 dish. We changed `src/agent/genie.ts` so fallback relaxation only loosens soft preferences (spice/ETA) while keeping `diet`, `allergens`, and explicit `max_price` hard — leaving the cart clean and honestly asking whether to raise the budget.

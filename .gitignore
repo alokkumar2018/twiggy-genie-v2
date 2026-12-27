@@ -5,6 +5,5 @@ dist/
 *.sqlite-wal
 .env
 .env.local
-evals/results.json
 .DS_Store
 *.log
